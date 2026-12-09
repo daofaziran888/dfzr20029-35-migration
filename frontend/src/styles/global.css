@@ -251,3 +251,68 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+/* ===== 信息源对外打印稿与统一编号 ===== */
+.code-column,
+.code-cell {
+  font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  white-space: nowrap;
+  color: #173c32;
+  font-weight: 700;
+}
+.print-external-btn {
+  background: #173c32;
+  border-color: #173c32;
+  color: #f3f8f4;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.print-external-btn:hover:not(:disabled) {
+  background: #254d40;
+  border-color: #254d40;
+}
+.print-external-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* 日常工作页直接 Ctrl+P 时的兜底：只留来源表格并隐去内部备注列、办理按钮与交接面板。
+   正式对外稿走独立的 /print 文档路由，那里的 DOM 本身就不含这些内容。 */
+@media print {
+  .app-side,
+  .app-head,
+  .page-actions,
+  .stat-row,
+  .status-legend,
+  .filter-bar,
+  .page-foot,
+  .modal-backdrop,
+  .handover-panel,
+  .row-actions {
+    display: none !important;
+  }
+  .app-shell {
+    display: block;
+  }
+  .app-main {
+    max-width: none;
+    padding: 0;
+  }
+  .table-scroll {
+    overflow: visible;
+    border: none;
+    border-radius: 0;
+  }
+  .data-table th[data-column='备注'],
+  .data-table td[data-column='备注'] {
+    display: none !important;
+  }
+  .data-table th,
+  .data-table td {
+    border-bottom: 1px solid #999;
+    padding: 5px 8px;
+  }
+  body {
+    background: #fff;
+  }
+}

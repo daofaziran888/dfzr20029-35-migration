@@ -1,4 +1,8 @@
-"""信息源管理领域服务：字段、状态和动作来自业务配置，数据处理骨架由基类复用。"""
+"""信息源管理领域服务：字段、状态和动作来自业务配置，数据处理骨架由基类复用。
+
+对外打印交接使用统一编号 SOURCE-####（与信源核验模块的“信息源编号”口径一致），
+“备注”属于内部字段，只出现在日常工作页，不进入对外打印稿快照。
+"""
 from __future__ import annotations
 
 from app.services.base import BaseModuleService
@@ -14,3 +18,5 @@ class SourceService(BaseModuleService):
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
     ACTION_RULES = {"提交确认": "待确认", "提交信息源": "已确认", "撤回记录": "已撤回"}
     NEGATIVE_ACTIONS = ["撤回记录"]
+    CODE_PREFIX = "SOURCE"
+    INTERNAL_FIELDS = ["备注"]

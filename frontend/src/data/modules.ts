@@ -13,6 +13,8 @@ export const MODULES: ModuleMeta[] = [
     hold: null,
     actionTargets: {"提交确认": "待确认", "提交信息源": "已确认", "撤回记录": "已撤回"},
     metrics: ["信息源管理总数", "待确认信息源", "已确认信息源"],
+    codePrefix: "SOURCE",
+    printHandover: true,
   },
   {
     key: "crawl",

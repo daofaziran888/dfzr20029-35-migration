@@ -15,6 +15,46 @@ class BaseModuleService:
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
     ACTION_HOLD = None
+    # 对外打印稿的编号前缀（如 SOURCE -> SOURCE-0001）；为空时直接用记录 id。
+    CODE_PREFIX: str | None = None
+    # 只属于内部日常工作页、绝不能进入对外打印稿的字段（典型：内部备注）。
+    INTERNAL_FIELDS: list[str] = []
+
+    def code_for(self, entry_id: Any) -> str:
+        """来源/记录编号：屏幕列表与对外打印清单共用同一规则，保证编号一致。"""
+        if self.CODE_PREFIX:
+            try:
+                return f"{self.CODE_PREFIX}-{int(entry_id):04d}"
+            except (TypeError, ValueError):
+                return f"{self.CODE_PREFIX}-{entry_id}"
+        return str(entry_id)
+
+    def decorate(self, row: dict[str, Any]) -> dict[str, Any]:
+        """给列表/详情行补上统一编号（不改变原有业务字段）。"""
+        if self.CODE_PREFIX and row.get("编号") in (None, ""):
+            row["编号"] = self.code_for(row.get("id"))
+        return row
+
+    def public_columns(self) -> list[str]:
+        """对外打印稿保留的栏目：统一编号 + 除内部字段外的既有公开栏目 + 状态。"""
+        columns = ["编号"]
+        columns.extend(field for field in self.LIST_FIELDS if field not in self.INTERNAL_FIELDS)
+        columns.append("状态")
+        return columns
+
+    def public_snapshot_item(self, row: dict[str, Any]) -> dict[str, Any]:
+        """把一条内部记录投影为可交给接收部门的打印快照。
+
+        这里是对外可见范围的安全边界：INTERNAL_FIELDS（备注等）不会被复制，
+        快照里也没有任何动作字段。
+        """
+        item: dict[str, Any] = {"id": row.get("id"), "编号": self.code_for(row.get("id"))}
+        for field in self.LIST_FIELDS:
+            if field in self.INTERNAL_FIELDS:
+                continue
+            item[field] = row.get(field, "")
+        item["状态"] = row.get("status", "")
+        return item
 
     def list_entries(
         self,
@@ -39,10 +79,11 @@ class BaseModuleService:
             rows = [row for row in rows if row.get("status") == status]
         total = len(rows)
         start = (page - 1) * size
-        return rows[start:start + size], total
+        return [self.decorate(dict(row)) for row in rows[start:start + size]], total
 
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
-        return store.find(self.MODULE, entry_id)
+        entry = store.find(self.MODULE, entry_id)
+        return self.decorate(dict(entry)) if entry is not None else None
 
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
         with store.edit(self.MODULE):

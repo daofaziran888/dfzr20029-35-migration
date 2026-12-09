@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.triage_feature import router as feature_router
 from app.config import settings
 from app.routers import ROUTERS
+from app.routers.handover import router as handover_router
 from app.store import store
 
 app = FastAPI(title="网络舆情智能预警平台", version="1.0.0")
@@ -37,6 +38,9 @@ def overview() -> dict[str, object]:
 
 # 资源路由含 /api/{module}，必须放在 health / overview 之后注册，
 # 否则固定路径会被动态路径抢先匹配。
+# 打印交接清单路由含 /api/handover/print-drafts 这类两段路径，
+# 必须先于通用资源路由注册，避免被 /api/{module}/{entry_id} 匹配成整数编号。
 app.include_router(feature_router)
+app.include_router(handover_router)
 for module in ROUTERS:
     app.include_router(module.router)

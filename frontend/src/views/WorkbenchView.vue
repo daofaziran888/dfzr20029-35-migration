@@ -9,6 +9,16 @@
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
+        <button
+          v-if="meta.printHandover"
+          class="btn print-external-btn"
+          data-testid="print-external"
+          type="button"
+          :disabled="printing"
+          @click="printExternal"
+        >
+          {{ printing ? '正在生成打印稿…' : '打印对外稿' }}
+        </button>
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
@@ -40,14 +50,18 @@
     <div class="table-scroll"><table class="data-table">
       <thead>
         <tr>
-          <th v-for="column in meta.fields" :key="column">{{ column }}</th>
+          <th v-if="meta.codePrefix" class="code-column">编号</th>
+          <th v-for="column in meta.fields" :key="column" :data-column="column">{{ column }}</th>
           <th>当前状态</th>
           <th>可执行动作</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
-          <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
+          <td v-if="meta.codePrefix" class="code-cell" :data-testid="`source-code-${row.id}`">
+            {{ row['编号'] ?? codeOf(Number(row.id)) }}
+          </td>
+          <td v-for="column in meta.fields" :key="column" :data-column="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
@@ -63,12 +77,19 @@
           </td>
         </tr>
         <tr v-if="!rows.length">
-          <td :colspan="meta.fields.length + 2" class="empty-state">
+          <td :colspan="meta.fields.length + 2 + (meta.codePrefix ? 1 : 0)" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
           </td>
         </tr>
       </tbody>
     </table></div>
+
+    <SourceHandoverPanel
+      v-if="meta.printHandover"
+      ref="handoverPanelRef"
+      :module-key="meta.key"
+      :filters="filters"
+    />
 
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
@@ -103,6 +124,8 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import { createPrintDraft, printDocumentUrl } from '@/api/handover'
+import SourceHandoverPanel from '@/components/SourceHandoverPanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +138,12 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const printing = ref(false)
+const handoverPanelRef = ref<InstanceType<typeof SourceHandoverPanel> | null>(null)
+
+function codeOf(id: number): string {
+  return meta.codePrefix ? `${meta.codePrefix}-${String(id).padStart(4, '0')}` : String(id)
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -141,6 +170,39 @@ async function exportRows() {
     await downloadEntries(meta.key, filters.value)
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '导出失败'
+  }
+}
+
+/**
+ * 打印对外稿：以点击瞬间的筛选条件生成服务端快照（点击时清单），
+ * 再打开独立的干净打印文档。之后切换筛选或已打开的预览都不会带出额外来源。
+ */
+async function printExternal() {
+  if (printing.value) return
+  printing.value = true
+  errorMessage.value = ''
+  try {
+    // 同步取出点击时刻的筛选范围，剔除空值。
+    const snapshotFilters = Object.fromEntries(
+      Object.entries(filters.value).filter(([, value]) => String(value ?? '').trim() !== ''),
+    )
+    const result = await createPrintDraft({
+      module: meta.key,
+      filters: snapshotFilters,
+      operator: '交班人',
+    })
+    if (!result.ok || !result.entry) {
+      throw new Error(result.message || '打印稿生成失败')
+    }
+    const draftNo = (result.entry as { draft_no: string }).draft_no
+    await handoverPanelRef.value?.refresh()
+    // 打开独立的干净打印文档（A4 打印预览面，无内部备注与办理按钮）；
+    // 不在此处自动 window.print()，以便预览页可直接另存 PDF，也避免打印态锁定。
+    window.open(printDocumentUrl(meta.key, draftNo), '_blank', 'noopener')
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '打印稿生成失败'
+  } finally {
+    printing.value = false
   }
 }
 

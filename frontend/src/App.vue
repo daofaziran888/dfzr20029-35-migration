@@ -1,5 +1,6 @@
 <template>
-  <div class="app-shell">
+  <RouterView v-if="isBareRoute" />
+  <div v-else class="app-shell">
     <aside class="app-side">
       <h1 class="app-title">网络舆情智能预警平台</h1>
       <nav class="nav-list">
@@ -18,5 +19,12 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+// 对外打印文档等独立页面不套用日常工作台框架（侧边导航/页头都不进入打印 DOM）。
+const isBareRoute = computed(() => route.meta.bare === true)
+
 const navItems = [{ label: "运营概览", path: "/" }, { label: "信息源管理", path: "/source" }, { label: "采集任务", path: "/crawl" }, { label: "舆情收录", path: "/inbox" }, { label: "情感模型", path: "/model" }, { label: "情感分析", path: "/predict" }, { label: "预警规则", path: "/rule" }, { label: "预警事件", path: "/alert" }, { label: "专题追踪", path: "/topic" }, { label: "人工研判", path: "/review" }, { label: "复核任务", path: "/task" }, { label: "标签字典", path: "/label" }, { label: "关键词库", path: "/keyword" }, { label: "舆情报告", path: "/report" }, { label: "趋势分析", path: "/trend" }, { label: "标注反馈", path: "/feedback" }, { label: "模型重训", path: "/retrain" }, { label: "敏感词管理", path: "/sensitive" }, { label: "竞品分析", path: "/compete" }, { label: "信源核验", path: "/verify" }, { label: "监控面板", path: "/dashboard" }]
 </script>
